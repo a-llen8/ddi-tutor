@@ -125,8 +125,6 @@ STAT_ICON_CSS = "".join(
 
 CSS = f"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700;800&display=swap');
-
 [data-testid="stElementContainer"]:has(style),
 [data-testid="element-container"]:has(style) {{
     display: none;
