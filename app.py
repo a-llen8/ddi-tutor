@@ -20,6 +20,8 @@ from ml.common_deck import MIN_BRANDS, common_drugs, common_pairs, draw_question
 from ml.ui import CSS, NOTICE, severity_pill, severity_summary
 from ml.spot_pairs import neutral_pairs, score_ticks
 from ml.lookup_predictions import COVERAGE, covered_id_set, load_coverage, lookup, resolve
+from ml.drug_page import (PARTNER_CAP, LEVELS, LIST_NOTE, NO_PARTNERS, OUTSIDE_DRUG,
+                          build_partner_index, columns_of, drug_page, md_escape, visible)
 
 st.set_page_config(page_title="DDI Tutor", page_icon="💊", layout="wide")
 from ui_theme import (apply_theme, hero, severity_stats, distribution_bar, progress_bar,
@@ -103,7 +105,7 @@ st.markdown(f'<div class="ddi-notice">{NOTICE}</div>', unsafe_allow_html=True)
 tab_check, tab_lookup, tab_case, tab_cards, tab_quiz, tab_about = st.tabs(["Interaction checker", "Pair lookup", "Case simulator", "Flashcards", "Quiz", "About & limits"], key="main_tabs", on_change="rerun")
 
 # Streamlit forgets a box when its tab is not open. Writing the value back keeps it.
-for _key in ("search_text", "lk_a", "lk_b", "case_mode", "case_text", "rc_show", "fc_deck"):
+for _key in ("search_text", "lk_a", "lk_b", "lk_mode", "dp_name", "dp_filter", "case_mode", "case_text", "rc_show", "fc_deck"):
     if _key in st.session_state:
         st.session_state[_key] = st.session_state[_key]
 
@@ -194,6 +196,11 @@ with tab_check:
                 st.dataframe(res["no_data"], hide_index=True, width="stretch")
 
 @st.cache_resource
+def load_partner_index():
+    return build_partner_index(load_lookup_data()[1])
+
+
+@st.cache_resource
 def load_lookalike_ctx():
     from ml.lookalike import build_context
     return build_context()
@@ -209,8 +216,47 @@ with tab_lookup:
     if tab_lookup.open:
         st.write("Check one pair by generic name. Documented pairs come from DDInter. "
                  "A pair with no record may get a prediction band.")
+        lk_mode = st.radio("What do you want to do?", ["Check a pair", "Browse one drug"],
+                           horizontal=True, key="lk_mode")
         if not lookup_ready():
             st.info(MISSING)
+        elif lk_mode == "Browse one drug":
+            dp_ids, _dp_sev, dp_cov = load_lookup_data()
+            dp_typed = st.text_input("Drug (generic name)", key="dp_name")
+            dp_find = st.text_input("Filter the partners (optional)", key="dp_filter")
+            if dp_typed.strip():
+                dp = drug_page(dp_typed, dp_ids, load_partner_index(), dp_cov, load_case_names())
+                if dp["status"] != "ok":
+                    st.warning(dp["messages"][0])
+                else:
+                    if dp["note"]:
+                        st.caption(dp["note"])
+                    st.markdown(f"**{md_escape(dp['drug'])}** has {dp['total']} documented partners "
+                                "in the 8 DDInter files used here.")
+                    if dp["total"]:
+                        st.markdown(severity_summary([lv for lv in LEVELS
+                                                      for _ in range(dp["counts"][lv])]),
+                                    unsafe_allow_html=True)
+                    if dp["outside"]:
+                        st.info(OUTSIDE_DRUG)
+                    elif not dp["total"]:
+                        st.info(NO_PARTNERS)
+                    for lv in LEVELS:
+                        if not dp["counts"][lv]:
+                            continue
+                        shown, matching = visible(dp["groups"][lv], dp_find)
+                        box = st.container() if lv == "Major" else st.expander(f"{lv} ({dp['counts'][lv]})")
+                        with box:
+                            st.markdown(severity_pill(lv), unsafe_allow_html=True)
+                            st.caption(MEANING[lv] + " " + DEFINED_BY)
+                            if not shown:
+                                st.write("No partner matches the filter.")
+                            for col, chunk in zip(st.columns(3), columns_of(shown)):
+                                col.markdown("\n".join("- " + md_escape(n) for n in chunk))
+                            if matching > len(shown):
+                                st.caption(f"Showing the first {len(shown)} of {matching} (A to Z). "
+                                           "Type in the filter box to narrow the list.")
+                    st.caption(LIST_NOTE)
         else:
             lk_ids, lk_sev, lk_cov = load_lookup_data()
             st.caption(OUTSIDE_NOTE)
