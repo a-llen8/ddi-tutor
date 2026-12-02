@@ -1,6 +1,7 @@
 import hashlib
 import os
 import re
+import time
 from datetime import date
 
 import numpy as np
@@ -20,6 +21,7 @@ from ml.common_deck import MIN_BRANDS, common_drugs, common_pairs, draw_question
 from ml.ui import CSS, NOTICE, severity_pill, severity_summary
 from ml.spot_pairs import neutral_pairs, score_ticks
 from ml.lookup_predictions import COVERAGE, covered_id_set, load_coverage, lookup, resolve
+from ml.exam import EXAM_LENGTH, draw_exam, format_time, score_exam
 from ml.drug_page import (PARTNER_CAP, LEVELS, LIST_NOTE, NO_PARTNERS, OUTSIDE_DRUG,
                           build_partner_index, columns_of, drug_page, md_escape, visible)
 
@@ -105,7 +107,7 @@ st.markdown(f'<div class="ddi-notice">{NOTICE}</div>', unsafe_allow_html=True)
 tab_check, tab_lookup, tab_case, tab_cards, tab_quiz, tab_about = st.tabs(["Interaction checker", "Pair lookup", "Case simulator", "Flashcards", "Quiz", "About & limits"], key="main_tabs", on_change="rerun")
 
 # Streamlit forgets a box when its tab is not open. Writing the value back keeps it.
-for _key in ("search_text", "lk_a", "lk_b", "lk_mode", "dp_name", "dp_filter", "case_mode", "case_text", "rc_show", "fc_deck"):
+for _key in ("search_text", "lk_a", "lk_b", "lk_mode", "dp_name", "dp_filter", "quiz_mode", "ex_deck", "case_mode", "case_text", "rc_show", "fc_deck"):
     if _key in st.session_state:
         st.session_state[_key] = st.session_state[_key]
 
@@ -570,8 +572,75 @@ with tab_cards:
             st.dataframe(table, hide_index=True)
 
 # --------------------------------------------------------------------- quiz
+PRACTICE_MODE = "Practice"
+EXAM_MODE = f"{EXAM_LENGTH}-question exam"
+EXAM_KEYS = ("ex_qs", "ex_guesses", "ex_start", "ex_end", "ex_deck_used")
+
+
+def render_exam():
+    """One pass, no going back, no feedback until the end. Flashcard progress is not touched."""
+    ss = st.session_state
+    if "ex_qs" not in ss:
+        st.write(f"{EXAM_LENGTH} questions, one pass, no going back. You see the answers and your "
+                 "score for each severity level at the end. Time taken is shown at the end. "
+                 "Flashcard progress is not changed.")
+        deck = st.radio("Deck", [DECK_COMMON, DECK_ALL], horizontal=True, key="ex_deck")
+        if deck == DECK_COMMON:
+            pool = load_common_deck()[0]
+            st.caption(f"Both drugs are in at least {MIN_BRANDS} current brands.")
+        else:
+            pool = chk.pairs[chk.pairs["severity"] != "Unknown"]
+        if st.button("Start exam", key="ex_start_btn"):
+            ss["ex_qs"] = draw_exam(pool, np.random.default_rng())
+            ss["ex_guesses"] = []
+            ss["ex_start"] = time.time()
+            ss["ex_end"] = None
+            ss["ex_deck_used"] = deck
+            st.rerun()
+        return
+
+    qs, guesses = ss["ex_qs"], ss["ex_guesses"]
+    if len(guesses) < len(qs):
+        i = len(guesses)
+        progress_bar(i, len(qs), f"Question {i + 1} of {len(qs)}")
+        a, b, _truth = qs[i]
+        flashcard_face(f"{a.title()}  +  {b.title()}")
+        guess = st.radio("Severity", ["Major", "Moderate", "Minor"], horizontal=True, index=None,
+                         key=f"ex_guess_{i}")
+        if st.button("Submit answer", key="ex_submit", disabled=guess is None):
+            ss["ex_guesses"] = guesses + [guess]
+            if len(ss["ex_guesses"]) == len(qs):
+                ss["ex_end"] = time.time()
+            st.rerun()
+        return
+
+    result = score_exam(qs, guesses)
+    score_card(result["right"], result["total"])
+    st.write(f"Time taken: {format_time((ss['ex_end'] or time.time()) - ss['ex_start'])}. "
+             f"Deck: {ss['ex_deck_used']}.")
+    st.markdown("**Score for each severity level**")
+    for lv, (right, asked) in result["by_level"].items():
+        st.markdown(severity_pill(lv) + f"{right} / {asked}", unsafe_allow_html=True)
+    if result["wrong"]:
+        st.markdown("**Questions you missed**")
+        for a, b, truth, guess in result["wrong"]:
+            st.markdown(f"{md_escape(a.title())} + {md_escape(b.title())}: you answered "
+                        f"{guess}. DDInter says " + severity_pill(truth), unsafe_allow_html=True)
+    else:
+        st.success("No questions missed.")
+    st.caption("Severity levels are DDInter's own. For learning only, not for treating patients.")
+    if st.button("Start a new exam", key="ex_again"):
+        for k in EXAM_KEYS:
+            ss.pop(k, None)
+        st.rerun()
+
+
 with tab_quiz:
-    if tab_quiz.open:
+    quiz_mode = (st.radio("Mode", [PRACTICE_MODE, EXAM_MODE], horizontal=True, key="quiz_mode")
+                 if tab_quiz.open else None)
+    if tab_quiz.open and quiz_mode == EXAM_MODE:
+        render_exam()
+    elif tab_quiz.open:
         st.write("Guess the severity DDInter assigns to each pair.")
         if "rng" not in st.session_state:
             st.session_state["rng"] = np.random.default_rng()
