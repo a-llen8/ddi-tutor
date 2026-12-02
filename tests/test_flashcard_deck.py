@@ -8,6 +8,8 @@ import numpy as np
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
+from tests.helpers import open_tab
+
 from ml.common_deck import common_drugs
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -16,7 +18,7 @@ COMMON = common_drugs(pd.read_csv("data/app/medicines.csv.gz"))
 
 def start(deck=None, seed=1):
     at = AppTest.from_file(APP, default_timeout=120)
-    at.session_state["main_tabs"] = "Flashcards"
+    open_tab(at, "Flashcards")
     at.session_state["fc_cards"] = {}
     at.session_state["fc_current"] = None
     at.session_state["fc_result"] = None
@@ -73,8 +75,8 @@ def test_switching_deck_hides_a_due_card_that_is_outside_it():
 
 def test_deck_choice_survives_leaving_the_tab():
     at = start("All graded pairs")
-    at.session_state["main_tabs"] = "Quiz"
+    open_tab(at, "Quiz")
     at.run()
-    at.session_state["main_tabs"] = "Flashcards"
+    open_tab(at, "Flashcards")
     at.run()
     assert at.radio(key="fc_deck").value == "All graded pairs"

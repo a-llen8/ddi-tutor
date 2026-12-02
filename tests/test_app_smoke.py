@@ -4,6 +4,8 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from tests.helpers import open_tab
+
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
 NOTICE_TEXT = "It never means safe."
@@ -15,7 +17,7 @@ CASE_DRUGS = "warfarin\namiodarone\nabacavir"
 
 def open_app(tab, **state):
     at = AppTest.from_file(APP, default_timeout=120)
-    at.session_state["main_tabs"] = tab
+    open_tab(at, tab)
     for key, value in state.items():
         at.session_state[key] = value
     return at.run()

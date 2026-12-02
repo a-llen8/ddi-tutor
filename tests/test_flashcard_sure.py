@@ -4,12 +4,14 @@ from pathlib import Path
 import numpy as np
 from streamlit.testing.v1 import AppTest
 
+from tests.helpers import open_tab
+
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
 
 def start(seed=1):
     at = AppTest.from_file(APP, default_timeout=120)
-    at.session_state["main_tabs"] = "Flashcards"
+    open_tab(at, "Flashcards")
     at.session_state["fc_cards"] = {}
     at.session_state["fc_current"] = None
     at.session_state["fc_result"] = None

@@ -7,6 +7,8 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from tests.helpers import open_tab
+
 from ml.common_deck import common_drugs
 from ml.exam import EXAM_LENGTH, draw_exam, format_time, score_exam
 
@@ -70,7 +72,7 @@ def page_text(at):
 
 def start_exam(deck=None):
     at = AppTest.from_file(APP, default_timeout=120)
-    at.session_state["main_tabs"] = "Quiz"
+    open_tab(at, "Quiz")
     at.session_state["quiz_mode"] = f"{EXAM_LENGTH}-question exam"
     if deck:
         at.session_state["ex_deck"] = deck
@@ -81,7 +83,7 @@ def start_exam(deck=None):
 
 def test_default_quiz_mode_is_still_practice():
     at = AppTest.from_file(APP, default_timeout=120)
-    at.session_state["main_tabs"] = "Quiz"
+    open_tab(at, "Quiz")
     at.run()
     assert not at.exception
     assert at.radio(key="quiz_mode").value == "Practice"
@@ -128,9 +130,9 @@ def test_exam_from_all_graded_pairs_and_restart():
 
 def test_exam_mode_survives_leaving_the_tab():
     at = start_exam()
-    at.session_state["main_tabs"] = "Flashcards"
+    open_tab(at, "Flashcards")
     at.run()
-    at.session_state["main_tabs"] = "Quiz"
+    open_tab(at, "Quiz")
     at.run()
     assert at.radio(key="quiz_mode").value == "20-question exam"
     assert len(at.session_state["ex_qs"]) == 20

@@ -5,6 +5,8 @@ from pathlib import Path
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
+from tests.helpers import open_tab
+
 from ml.drug_page import (LEVELS, PARTNER_CAP, build_partner_index, columns_of,
                           drug_page, md_escape, visible)
 from ml.lookup_predictions import (load_coverage, load_pairs_app, covered_id_set,
@@ -23,7 +25,7 @@ def page(name):
 
 def open_page(name="", extra=None):
     at = AppTest.from_file(APP, default_timeout=120)
-    at.session_state["main_tabs"] = "Pair lookup"
+    open_tab(at, "Pair lookup")
     at.session_state["lk_mode"] = "Browse one drug"
     if name:
         at.session_state["dp_name"] = name
@@ -92,7 +94,7 @@ def test_md_escape_blocks_markdown_and_html():
 
 def test_default_mode_is_still_the_pair_check():
     at = AppTest.from_file(APP, default_timeout=120)
-    at.session_state["main_tabs"] = "Pair lookup"
+    open_tab(at, "Pair lookup")
     at.run()
     assert not at.exception
     assert at.radio(key="lk_mode").value == "Check a pair"
@@ -135,9 +137,9 @@ def test_drug_page_shows_no_prediction_and_no_percentage():
 
 def test_drug_box_and_mode_survive_leaving_the_tab():
     at = open_page("warfarin")
-    at.session_state["main_tabs"] = "Flashcards"
+    open_tab(at, "Flashcards")
     at.run()
-    at.session_state["main_tabs"] = "Pair lookup"
+    open_tab(at, "Pair lookup")
     at.run()
     assert at.radio(key="lk_mode").value == "Browse one drug"
     assert at.text_input(key="dp_name").value == "warfarin"

@@ -4,6 +4,8 @@ from pathlib import Path
 import numpy as np
 from streamlit.testing.v1 import AppTest
 
+from tests.helpers import open_tab
+
 from ml.progress import MAX_CARDS
 from ml.srs import new_card
 
@@ -17,7 +19,7 @@ def run_with_cards(n):
     at.session_state["fc_current"] = None
     at.session_state["fc_result"] = None
     at.session_state["fc_rng"] = np.random.default_rng(0)
-    at.session_state["main_tabs"] = "Flashcards"
+    open_tab(at, "Flashcards")
     return at.run()
 
 

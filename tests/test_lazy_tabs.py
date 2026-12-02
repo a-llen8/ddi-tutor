@@ -2,6 +2,8 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
+from tests.helpers import open_tab
+
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
 TABS = ["Interaction checker", "Pair lookup", "Case simulator",
@@ -11,7 +13,7 @@ TABS = ["Interaction checker", "Pair lookup", "Case simulator",
 def run(tab=None):
     at = AppTest.from_file(APP, default_timeout=120)
     if tab:
-        at.session_state["main_tabs"] = tab
+        open_tab(at, tab)
     return at.run()
 
 

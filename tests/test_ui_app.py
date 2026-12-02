@@ -5,6 +5,8 @@ from pathlib import Path
 import numpy as np
 from streamlit.testing.v1 import AppTest
 
+from tests.helpers import open_tab
+
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
 
@@ -23,7 +25,7 @@ def test_every_page_shows_the_notice():
 
 def test_pair_lookup_shows_a_severity_pill():
     at = AppTest.from_file(APP, default_timeout=120)
-    at.session_state["main_tabs"] = "Pair lookup"
+    open_tab(at, "Pair lookup")
     at.session_state["lk_a"] = "warfarin"
     at.session_state["lk_b"] = "amiodarone"
     at.run()
@@ -34,7 +36,7 @@ def test_pair_lookup_shows_a_severity_pill():
 
 def test_flashcard_answer_shows_a_pill_with_the_true_level():
     at = AppTest.from_file(APP, default_timeout=120)
-    at.session_state["main_tabs"] = "Flashcards"
+    open_tab(at, "Flashcards")
     at.session_state["fc_cards"] = {}
     at.session_state["fc_current"] = None
     at.session_state["fc_result"] = None
