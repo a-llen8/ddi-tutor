@@ -1,4 +1,5 @@
 """The notice at the top and the severity pills in the lookup and in Flashcards."""
+import re
 from pathlib import Path
 
 import numpy as np
@@ -8,7 +9,9 @@ APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
 
 def page_html(at):
-    return " ".join(m.value for m in at.markdown)
+    """The page's markdown without the <style> block, so CSS rule names do not count."""
+    text = " ".join(m.value for m in at.markdown)
+    return re.sub(r"<style>.*?</style>", "", text, flags=re.S)
 
 
 def test_every_page_shows_the_notice():

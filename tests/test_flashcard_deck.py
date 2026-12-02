@@ -1,5 +1,7 @@
 """Flashcards: the common-drugs deck is the default, switching decks works,
 and a card from outside the chosen deck is not shown."""
+import html
+import re
 from pathlib import Path
 
 import numpy as np
@@ -25,8 +27,10 @@ def start(deck=None, seed=1):
 
 
 def current_pair(at):
-    """Drugs of the card on screen, read from the subheader."""
-    names = at.subheader[0].value.lower().split("  +  ")
+    """Drugs of the card on screen, read from the card face."""
+    page = " ".join(m.value for m in at.markdown)
+    face = re.search(r'<div class="ddi-flashcard">(.*?)</div>', page).group(1)
+    names = html.unescape(face).lower().split("  +  ")
     return names[0], names[1]
 
 
